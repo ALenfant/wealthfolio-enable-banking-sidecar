@@ -1,0 +1,128 @@
+{{define "content"}}
+<h1>Settings</h1>
+<p class="muted">Changes apply at once, without a restart. Settings fixed by an environment variable are shown but can't be changed here.</p>
+
+<section class="card" id="section-apps">
+  <h2>Account holders</h2>
+  <p class="muted small">Each person whose bank logins are synced needs their own Enable Banking application.</p>
+  {{if not .Data.Apps}}<p>No account holder yet.</p>{{end}}
+  {{range .Data.Apps}}
+  <div class="holder">
+    <div class="row">
+      <div><strong>{{.Owner}}</strong> <span class="badge {{.BadgeClass}}">{{.Badge}}</span>{{with .Name}} <span class="muted small">{{deref .}}</span>{{end}}<br><code class="small">{{.AppID}}</code></div>
+      <div class="row">
+        {{if .HasKey}}<form method="post" action="/settings/apps/{{.AppID}}/check" data-busy="Checking…"><button class="small secondary">Check again</button></form>{{end}}
+        <form method="post" action="/settings/apps/{{.AppID}}/remove" data-confirm="Remove {{.Owner}}'s application? Its bank connections must be disconnected first."><button class="small danger">Remove</button></form>
+      </div>
+    </div>
+    {{with .Problem}}<p class="muted small">{{.}}</p>{{end}}
+    {{with .Error}}<p class="flash err" role="alert">{{.}}</p>{{end}}
+    <details {{if or .Error (not .HasKey)}}open{{end}}>
+      <summary>{{if .HasKey}}Replace the private key{{else}}Add the private key{{end}}</summary>
+      <form method="post" action="/settings/apps/{{.AppID}}/key" enctype="multipart/form-data" class="grid">
+        <label>Key file (.pem) <input type="file" name="private_key_file" accept=".pem"></label>
+        <label>or paste it <textarea name="private_key" rows="3" autocomplete="off" spellcheck="false" placeholder="-----BEGIN PRIVATE KEY-----"></textarea></label>
+        <div><button class="small">Save key</button></div>
+      </form>
+    </details>
+  </div>
+  {{end}}
+  <p><a href="/setup/app">Add an account holder</a></p>
+</section>
+
+{{with .Data.Schedule}}
+<section class="card" id="section-schedule">
+  <h2>Sync schedule</h2>
+  <p class="muted small">When the sidecar syncs on its own, in the timezone of the deployment. Banks limit how often it may read without you.</p>
+  {{if .Frequent}}<p class="flash warn">This schedule syncs more than 4 times a day. Banks usually allow about 4 unattended reads a day; extra syncs may be refused.</p>{{end}}
+  {{with .Lock}}<p class="muted small">Set by <code>{{.}}</code></p>{{end}}
+  {{with .Error}}<p class="flash err" role="alert">{{.}}</p>{{end}}
+  <form method="post" action="/settings/schedule" class="grid">
+    <fieldset class="times" {{if .Lock}}disabled{{end}}>
+      <legend>Times of day</legend>
+      {{range .Times}}<input type="time" name="sync.times" value="{{.}}" aria-label="Sync time">{{end}}
+    </fieldset>
+    <details {{if .UseCron}}open{{end}}>
+      <summary>Advanced: cron line</summary>
+      <label>Cron line (minute hour day month weekday) <input name="sync.schedule" value="{{.Cron}}" placeholder="0 6 * * *" {{if .Lock}}disabled{{end}}></label>
+      <p class="muted small">Leave the times of day empty to use it. Leave both empty for the default, every day at 06:00.</p>
+    </details>
+    <p class="muted small">Next runs: {{range $i, $t := .Next}}{{if $i}}, {{end}}{{$t}}{{end}}</p>
+    {{if not .Lock}}<div><button>Save</button></div>{{end}}
+  </form>
+</section>
+{{end}}
+
+{{range .Data.Sections}}
+<section class="card" id="section-{{.ID}}">
+  <h2>{{.Title}}</h2>
+  {{with .Intro}}<p class="muted small">{{.}}</p>{{end}}
+  <form method="post" action="/settings/{{.ID}}" class="grid">
+    {{range .Fields}}{{template "settingField" .}}{{end}}
+    <div><button>Save</button></div>
+  </form>
+  {{if eq .ID "notifications"}}{{template "destinations" $.Data.Notify}}{{end}}
+</section>
+{{end}}
+
+{{with .Data.Profiles}}
+<section class="card" id="section-wealthfolio">
+  <h2>Wealthfolio profiles</h2>
+  <p class="muted small">Only for profiles with their own lock in Wealthfolio ({{$.Data.WealthfolioURL}}): the sidecar needs the profile's password to read and write its accounts.</p>
+  {{if .Saved}}<ul class="plain">{{range .Saved}}<li class="row">{{.}} <form method="post" action="/settings/wealthfolio/profiles/{{pathEscape .}}/delete" data-confirm="Forget the password of {{.}}?"><button class="small danger">Remove</button></form></li>{{end}}</ul>
+  {{else}}<p>No profile password saved.</p>{{end}}
+  {{with .Error}}<p class="flash err" role="alert">{{.}}</p>{{end}}
+  <form method="post" action="/settings/wealthfolio/profiles" class="grid">
+    {{if .Locked}}<label>Profile <select name="profile">{{range .Locked}}<option>{{.}}</option>{{end}}</select></label>
+    {{else}}<label>Profile name <input name="profile" autocomplete="off"></label>{{end}}
+    <label>Password <input type="password" name="password" autocomplete="new-password"></label>
+    <div><button class="small">Save password</button></div>
+  </form>
+</section>
+{{end}}
+
+<section class="card" id="section-deployment">
+  <h2>Deployment</h2>
+  <p class="muted small">Set by environment variables when the sidecar starts.</p>
+  <table>
+    <thead><tr><th>Setting</th><th>Value</th><th>Set by</th></tr></thead>
+    <tbody>
+    {{range .Data.Deploy}}<tr><td data-label="Setting">{{.Label}}</td><td data-label="Value">{{if .Secret}}<span class="muted">{{.Value}}</span>{{else}}<code>{{.Value}}</code>{{end}}</td><td data-label="Set by">{{with .Source}}<code>{{.}}</code>{{else}}<span class="muted">default</span>{{end}}</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+</section>
+{{end}}
+{{define "settingField"}}
+<div class="field">
+  {{if .Checkbox}}
+  {{if not .Lock}}<input type="hidden" name="{{.Path}}" value="">{{end}}
+  <label class="check"><input type="checkbox" name="{{.Path}}" {{if .Checked}}checked{{end}} {{if .Lock}}disabled{{end}}> {{.Label}}</label>
+  {{else}}
+  <label>{{.Label}}
+    {{if .Options}}<select name="{{.Path}}" {{if .Lock}}disabled{{end}}>{{$v := .Value}}{{range .Options}}<option {{if eq . $v}}selected{{end}}>{{.}}</option>{{end}}</select>
+    {{else}}<input name="{{.Path}}" value="{{.Value}}" placeholder="default: {{.Default}}" {{if .Number}}inputmode="numeric"{{end}} {{if .Lock}}disabled{{end}}>{{end}}
+  </label>
+  {{end}}
+  {{with .Lock}}<p class="muted small">Set by <code>{{.}}</code></p>{{end}}
+  {{with .Error}}<p class="flash err" role="alert">{{.}}</p>{{end}}
+  <p class="muted small">{{.Help}}</p>
+</div>
+{{end}}
+{{define "destinations"}}
+<h3>Destinations</h3>
+<p class="muted small">Failures, new issues and consents about to expire are sent here, as <a href="https://containrrr.dev/shoutrrr/services/overview/">Shoutrrr URLs</a> (Discord, Telegram, ntfy, email…).</p>
+<p>{{if .Count}}{{plural .Count "destination"}} set ({{range $i, $s := .Services}}{{if $i}}, {{end}}{{$s}}{{end}}){{else}}No destinations yet.{{end}}</p>
+{{if .Lock}}<p class="muted small">Set by a file (<code>{{.Lock}}</code>)</p>
+{{else}}
+{{with .Error}}<p class="flash err" role="alert">{{.}}</p>{{end}}
+<form method="post" action="/settings/notifications/urls" class="grid">
+  <label>{{if .Count}}Replace destinations{{else}}Add destinations{{end}} (one URL per line)
+    <textarea name="notifications.urls" rows="3" autocomplete="off" spellcheck="false"></textarea>
+  </label>
+  <p class="muted small">Saved URLs are never shown again: they usually contain a token.</p>
+  <div class="row"><button>Save destinations</button>{{if .Count}}<button class="danger" name="clear" value="1" data-confirm="Remove all notification destinations?">Remove all</button>{{end}}</div>
+</form>
+{{end}}
+<form method="post" action="/notifications/test"><button class="small secondary">Send a test notification</button></form>
+{{end}}

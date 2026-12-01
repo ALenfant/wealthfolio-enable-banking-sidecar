@@ -1,0 +1,4 @@
+# Wealthfolio versions the contract suite passed against (go test -tags contract
+# ./internal/wealthfolio/...), one per line. A version is added only after
+# scripts/wf-upgrade-check.sh passes against it (DESIGN.md §17).
+3.13.1

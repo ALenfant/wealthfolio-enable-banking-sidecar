@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}} · Wealthfolio bank sync</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/htmx.min.js" defer></script>
+  <script src="/static/ui.js" defer></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="/">Wealthfolio bank sync</a>
+    {{if .LoggedIn}}
+    <nav>
+      <a href="/" {{if eq .Nav "dashboard"}}aria-current="page"{{end}}>Dashboard</a>
+      <a href="/connect" {{if eq .Nav "connect"}}aria-current="page"{{end}}>Connect</a>
+      <a href="/accounts" {{if eq .Nav "accounts"}}aria-current="page"{{end}}>Accounts</a>
+      <a href="/runs" {{if eq .Nav "runs"}}aria-current="page"{{end}}>Runs</a>
+      <a href="/issues" {{if eq .Nav "issues"}}aria-current="page"{{end}}>Issues{{if .IssueCount}} <span class="badge warn">{{.IssueCount}}</span>{{end}}</a>
+      <a href="/settings" {{if eq .Nav "settings"}}aria-current="page"{{end}}>Settings</a>
+      <form method="post" action="/logout" class="inline"><button class="link">Sign out</button></form>
+    </nav>
+    {{end}}
+  </header>
+  <main>
+    {{if and .Flash (not .FlashPlaced)}}<p class="flash ok" role="status">{{.Flash}}</p>{{end}}
+    {{if .Warn}}<p class="flash warn" role="status">{{.Warn}}</p>{{end}}
+    {{if .Error}}<p class="flash err" role="alert">{{.Error}}</p>{{end}}
+    {{block "content" .}}{{end}}
+  </main>
+  <footer>{{version}}</footer>
+</body>
+</html>
+{{define "accountName"}}{{with .Bank}}{{.}} · {{deref $.Account.IbanMasked}}{{else}}{{deref .Account.DisplayName}}{{end}}{{end}}
+{{define "accountDetail"}}{{deref .Account.DisplayName}}{{with .Account.Product}} · {{deref .}}{{end}}{{end}}
+{{define "firstImport"}}<form method="post" action="/preview" data-busy="Preparing the preview…"><input type="hidden" name="account" value="{{.Account.ID}}"><button class="small">Preview first import</button></form>{{end}}

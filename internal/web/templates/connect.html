@@ -1,0 +1,66 @@
+{{define "content"}}
+{{with .Data}}
+{{if not .Apps}}
+<section class="card">
+  <h1>Connect a bank</h1>
+  <p class="flash warn">Add an account holder first: the sidecar needs an Enable Banking application to read banks.</p>
+  <p><a href="/setup/app">Add your Enable Banking application</a></p>
+</section>
+{{else}}
+<section class="card">
+  <h1>{{with .Bank}}Renew access to {{.}}{{else}}Connect a bank{{end}}</h1>
+  <p class="muted">Only accounts you linked in your Enable Banking control panel are returned. Link <strong>every</strong> account first.</p>
+  <form method="get" action="/connect" class="grid" hx-get="/connect/banks" hx-trigger="change" hx-target="#bank" hx-indicator="#banks-loading" hx-disabled-elt="#bank">
+    {{if gt (len .Apps) 1}}
+    <label>Whose bank login?
+      <select name="app" required>
+        {{range .Apps}}<option value="{{.ID}}" {{if eq .ID $.Data.App}}selected{{end}}>{{.Owner}}</option>{{end}}
+      </select>
+      <span class="muted small">Each person connects their own bank accounts with their own Enable Banking application.</span>
+    </label>
+    {{else}}<input type="hidden" name="app" value="{{.App}}">{{end}}
+    <label>Country
+      <select name="country" required>
+        <option value="">Choose…</option>
+        {{range .Countries}}<option {{if eq . $.Data.Country}}selected{{end}}>{{.}}</option>{{end}}
+      </select>
+    </label>
+    <p id="banks-loading" class="muted small htmx-indicator" aria-live="polite">Loading banks…</p>
+    <noscript><button>Load banks</button></noscript>
+  </form>
+
+  <form method="post" action="/connect" class="grid">
+    <input type="hidden" name="app" value="{{.App}}">
+    <input type="hidden" name="country" value="{{.Country}}">
+    <label>Bank
+      <select name="bank" id="bank" required>{{template "bank-options" .}}</select>
+    </label>
+    <label>Consent length (days, max {{.MaxDays}})
+      <input type="number" name="days" min="1" max="{{.MaxDays}}" value="{{.MaxDays}}">
+      <span class="muted small">How long the sidecar may read the account. You re-authorise after that; you are notified beforehand.</span>
+    </label>
+    <button>Continue to the bank</button>
+  </form>
+  <p class="muted small">After the bank login you are sent to <code>{{.Redirect}}</code>.</p>
+</section>
+
+<section class="card">
+  <details>
+  <summary>The bank's redirect page didn't load?</summary>
+  <p class="muted">If your browser could not open the address above, copy the full URL from the address bar and paste it here.</p>
+  <form method="post" action="/connect/paste" class="grid">
+    <label>Redirected URL <input type="url" name="url" required placeholder="https://…/enablebanking/auth_callback?code=…&amp;state=…"></label>
+    <button>Finish connection</button>
+  </form>
+  </details>
+</section>
+<script src="/static/connect.js" defer></script>
+{{end}}
+{{end}}
+{{end}}
+
+{{define "bank-options"}}
+{{if .Error}}<option value="">{{.Error}}</option>
+{{else if .Banks}}{{$sel := .Bank}}{{range .Banks}}<option value="{{.Name}}" {{if eq .Name $sel}}selected{{end}}>{{.Name}}{{if .Beta}} (beta){{end}}</option>{{end}}
+{{else}}<option value="">Choose a country first</option>{{end}}
+{{end}}

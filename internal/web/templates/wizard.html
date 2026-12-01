@@ -1,0 +1,43 @@
+{{define "content"}}
+{{with .Data}}
+<h1>Add an account holder</h1>
+<p class="muted">{{if .First}}To read your bank accounts, the sidecar needs an Enable Banking application. It's free for personal use and takes a few minutes.{{else}}Each person whose bank logins are synced needs their own Enable Banking application.{{end}}</p>
+
+<ol class="wizard">
+  <li class="card">
+    <h2>Create the application</h2>
+    <ol>
+      <li>Sign in to the <a href="https://enablebanking.com/cp/applications" rel="noopener" target="_blank">Enable Banking control panel</a> and create an application in <strong>restricted (production)</strong> mode.</li>
+      <li>As its redirect URL, enter exactly:<br>
+        <code id="redirect-url">{{.Redirect}}</code> <button type="button" class="small secondary" data-copy="#redirect-url" data-js hidden>Copy</button></li>
+      <li>Let the control panel generate the key, and keep the <code>.pem</code> file it downloads.</li>
+      <li>Link your bank accounts to the application in the control panel.</li>
+    </ol>
+  </li>
+  <li class="card">
+    <h2>Tell the sidecar about it</h2>
+    {{with .Form.Errors.check}}<p class="flash err" role="alert">{{.}}</p>{{end}}
+    <form method="post" action="/setup/app" enctype="multipart/form-data" class="grid" data-busy="Checking with Enable Banking…">
+      <div class="field">
+        <label>Whose bank logins is it for? <input name="owner" value="{{.Form.Owner}}" placeholder="Me" required></label>
+        {{with .Form.Errors.owner}}<p class="flash err" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div class="field">
+        <label>Application ID <input name="app_id" value="{{.Form.AppID}}" placeholder="6f1c2d3e-0000-4000-8000-000000000001" autocomplete="off" spellcheck="false" required></label>
+        <p class="muted small">Shown on the application's page in the control panel.</p>
+        {{with .Form.Errors.app_id}}<p class="flash err" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div class="field">
+        <label>Private key file (.pem) <input type="file" name="private_key_file" accept=".pem"></label>
+        <details><summary>or paste the key</summary>
+          <textarea name="private_key" rows="4" autocomplete="off" spellcheck="false" placeholder="-----BEGIN PRIVATE KEY-----" aria-label="Private key"></textarea>
+        </details>
+        <p class="muted small">Stored in the sidecar's database and never shown again.</p>
+        {{with .Form.Errors.private_key}}<p class="flash err" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div><button>Check and add</button></div>
+    </form>
+  </li>
+</ol>
+{{end}}
+{{end}}

@@ -1,0 +1,69 @@
+# Example deployment: Wealthfolio + the Enable Banking sync sidecar.
+#
+#   1. Put your secrets in ./secrets/ (see README "Installation").
+#   2. Copy .env.example to .env and fill it in.
+#   3. docker compose up -d, then open the sidecar's URL and follow
+#      "Getting started": the rest is set in its web UI.
+#
+# Put a reverse proxy with HTTPS in front of both services (see README
+# "HTTPS and the bank redirect"). Only the proxy should publish ports.
+
+name: wealthfolio
+
+services:
+  wealthfolio:
+    image: wealthfolio/wealthfolio:3.13.1
+    restart: unless-stopped
+    environment:
+      WF_LISTEN_ADDR: "0.0.0.0:8088"
+      WF_DB_PATH: /data/wealthfolio.db
+      WF_SECRET_KEY_FILE: /run/secrets/wf_secret_key
+      # Argon2id hash of your Wealthfolio password, from .env. In a .env file,
+      # wrap it in single quotes: WF_AUTH_PASSWORD_HASH='$argon2id$v=19$...'
+      WF_AUTH_PASSWORD_HASH: ${WF_AUTH_PASSWORD_HASH:?set it in .env}
+      WF_CORS_ALLOW_ORIGINS: ${WF_PUBLIC_URL:?set it in .env, e.g. https://wealthfolio.home.example}
+    volumes:
+      - wealthfolio-data:/data
+    secrets: [wf_secret_key]
+    networks: [internal, proxy]
+
+  bank-sync:
+    # Latest release by default: any `docker compose pull` upgrades it, and
+    # database migrations are one-way, so back up first. Set WFEB_VERSION in
+    # .env (e.g. 0.1.0, or 0.1 for fixes only) to pin a version instead.
+    image: ghcr.io/alenfant/wealthfolio-enable-banking-sidecar:${WFEB_VERSION:-latest}
+    restart: unless-stopped
+    depends_on: [wealthfolio]
+    environment:
+      # Deployment settings; everything else is set in the web UI (Settings).
+      WFEB_PUBLIC_BASE_URL: ${WFEB_PUBLIC_BASE_URL:?set it in .env, e.g. https://bank-sync.home.example}
+      WFEB_TIMEZONE: ${WFEB_TIMEZONE:-Europe/Paris} # schedules, "today" and Wealthfolio dates
+      WFEB_WEALTHFOLIO_BASE_URL: http://wealthfolio:8088 # internal Docker network
+      WFEB_WEALTHFOLIO_PASSWORD_FILE: /run/secrets/wf_password # also the password of the sidecar's UI
+      WFEB_WEB_TRUSTED_PROXIES: ${WFEB_WEB_TRUSTED_PROXIES:-} # your reverse proxy's own address only
+      TZ: ${WFEB_TIMEZONE:-Europe/Paris} # log timestamps
+    volumes:
+      - bank-sync-data:/data # holds the Enable Banking keys: back it up like the keys
+    secrets:
+      - wf_password
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 100
+    networks: [internal, proxy]
+
+networks:
+  internal:
+    internal: true # Wealthfolio <-> sidecar traffic never leaves the host
+  proxy: {}        # attach your reverse proxy here
+
+volumes:
+  wealthfolio-data:
+  bank-sync-data:
+
+secrets:
+  wf_secret_key:
+    file: ./secrets/wf_secret_key      # openssl rand -base64 32
+  wf_password:
+    file: ./secrets/wf_password        # your Wealthfolio password (plain text)
