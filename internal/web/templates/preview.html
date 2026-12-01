@@ -1,0 +1,37 @@
+{{define "content"}}
+{{with .Data}}
+<section class="card">
+  <h1>Preview: {{.P.Name}}</h1>
+  <p>{{previewSummary .P.Preview}} Nothing is written until you import.</p>
+  {{if .Overlaps}}<div class="flash warn">
+    <p><strong>{{.Overlaps}} may already be in Wealthfolio.</strong> {{if .Suggested}}{{if eq .Suggested 1}}1 is{{else}}{{.Suggested}} are{{end}} ticked to be left out; check{{else}}Check{{end}} the highlighted rows.</p>
+    <p class="small">Same direction and amount within 2 days, entered without a bank id. Rows are ticked when they match one Wealthfolio activity unambiguously (closest date, then most similar description). Transactions you leave out are never imported.</p>
+  </div>{{end}}
+  <form method="post" action="/preview/{{.Token}}/import" data-busy="Importing…">
+    {{if .Overlaps}}<label class="check" hidden data-js><input type="checkbox" data-only-overlaps> Show only possible duplicates</label>{{end}}
+    <table data-preview>
+      <thead><tr><th>Leave out</th><th>Date</th><th>Amount</th><th>Counterparty / details</th><th>Already in Wealthfolio?</th></tr></thead>
+      <tbody>
+      {{range .P.Preview.Creates}}
+        <tr{{if .Overlaps}} class="overlap"{{end}}>
+          <td data-label="Leave out"><input type="checkbox" name="exclude" value="{{.Record.ID}}" {{if .Suggested}}checked{{end}} aria-label="Exclude {{.Record.Date}} {{if eq .Record.Direction "CRDT"}}+{{else}}−{{end}}{{amount .Record.Amount}} {{.Record.Currency}}{{with .Record.Counterparty}} {{.}}{{end}}"></td>
+          <td data-label="Date">{{.Record.Date}}{{if not .Record.Booked}} <span class="badge">pending</span>{{end}}</td>
+          <td data-label="Amount">{{if eq .Record.Direction "CRDT"}}+{{else}}−{{end}}{{amount .Record.Amount}} {{.Record.Currency}}</td>
+          <td data-label="Counterparty / details">{{$cp := .Record.Counterparty}}{{$cp}}{{range $i, $line := .Record.Remittance}}{{if or $i $cp}} · {{end}}{{$line}}{{end}}</td>
+          <td data-label="Already in Wealthfolio?">{{range .Overlaps}}<span class="badge warn">In Wealthfolio: {{.Date | short}} {{deref .Amount}} {{typeText .ActivityType}}</span> {{deref .Comment}}<br>{{end}}</td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+    {{if .P.Preview.OpeningOffered}}{{$cur := .P.Currency}}{{with .P.Preview}}
+    <label class="check"><input type="checkbox" name="opening" value="1"{{if not .OpeningApprox}} checked{{end}}> {{if .OpeningAmount}}Create the opening balance: a {{lower .OpeningType}} of {{.OpeningAmount}} {{$cur}} the day before the first transaction{{else}}No opening balance needed: Wealthfolio will already match the bank{{end}}</label>
+    <p class="muted small">From the bank balance ({{.OpeningBalance}}). Not created if you leave transactions out.</p>
+    {{if .OpeningApprox}}<p class="flash warn small">This bank gives no booked balance, only an expected balance, which may include pending card payments that are not listed above. Check the amount against your bank before ticking the box; if it was off, a balance gap shows after the next sync and you can edit the opening in Wealthfolio.</p>{{end}}
+    {{end}}
+    {{else if .P.Preview.OpeningReason}}<p class="muted small">Opening balance not offered: {{.P.Preview.OpeningReason}}.</p>{{end}}
+    <p class="muted small">The import uses the transactions shown here: the bank is not asked again. This preview expires after 30 minutes.</p>
+    <div class="row"><button>Import <span data-import-count>{{.ToImport}}</span> of {{len .P.Preview.Creates}}</button><a href="/">Back without importing</a></div>
+  </form>
+</section>
+{{end}}
+{{end}}

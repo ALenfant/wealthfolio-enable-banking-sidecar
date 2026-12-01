@@ -1,0 +1,177 @@
+{
+  "accounts": [
+    {
+      "info": {
+        "account_id": {
+          "iban": "DE89370400440532013000"
+        },
+        "all_account_ids": [
+          {
+            "scheme_name": "IBAN",
+            "identification": "DE89370400440532013000",
+            "issuer": null
+          }
+        ],
+        "currency": "EUR",
+        "cash_account_type": "CACC",
+        "usage": "PRIV",
+        "name": "Pending Lab",
+        "details": "Pending lifecycle test account",
+        "product": null,
+        "credit_limit": null,
+        "resource_id": "6c1f0f6e-pending-lab-0001",
+        "account_servicer": null,
+        "psu_status": null,
+        "linked_account": null
+      },
+      "transactions": [
+        {
+          "transaction_amount": {
+            "currency": "EUR",
+            "amount": "2000.00"
+          },
+          "credit_debit_indicator": "CRDT",
+          "status": "BOOK",
+          "booking_date": "2026-11-05",
+          "value_date": "2026-11-05",
+          "transaction_date": null,
+          "remittance_information": [
+            "Salary November"
+          ],
+          "entry_reference": "SAL-2026-11",
+          "debtor": {
+            "name": "ACME Payroll"
+          }
+        },
+        {
+          "transaction_amount": {
+            "currency": "EUR",
+            "amount": "850.00"
+          },
+          "credit_debit_indicator": "DBIT",
+          "status": "BOOK",
+          "booking_date": "2026-11-06",
+          "value_date": "2026-11-06",
+          "transaction_date": null,
+          "remittance_information": [
+            "Rent"
+          ],
+          "entry_reference": "SO-RENT",
+          "creditor": {
+            "name": "Landlord"
+          }
+        },
+        {
+          "transaction_amount": {
+            "currency": "EUR",
+            "amount": "12.30"
+          },
+          "credit_debit_indicator": "DBIT",
+          "status": "BOOK",
+          "booking_date": "2026-11-18",
+          "value_date": "2026-11-16",
+          "transaction_date": null,
+          "remittance_information": [
+            "CARD 4242 CAFE LUMIERE"
+          ],
+          "entry_reference": "CARD-90311",
+          "creditor": {
+            "name": "Cafe Lumiere"
+          }
+        },
+        {
+          "transaction_amount": {
+            "currency": "EUR",
+            "amount": "172.40"
+          },
+          "credit_debit_indicator": "DBIT",
+          "status": "BOOK",
+          "booking_date": "2026-11-19",
+          "value_date": "2026-11-19",
+          "transaction_date": null,
+          "remittance_information": [
+            "Final bill"
+          ],
+          "entry_reference": "HOT-1-F",
+          "creditor": {
+            "name": "Hotel Aurora"
+          }
+        },
+        {
+          "transaction_amount": {
+            "currency": "EUR",
+            "amount": "62.45"
+          },
+          "credit_debit_indicator": "DBIT",
+          "status": "BOOK",
+          "booking_date": "2026-11-19",
+          "value_date": "2026-11-17",
+          "transaction_date": null,
+          "remittance_information": [
+            "Pump 3"
+          ],
+          "entry_reference": "FUEL-5521",
+          "creditor": {
+            "name": "Fuel Station 12"
+          }
+        },
+        {
+          "transaction_amount": {
+            "currency": "EUR",
+            "amount": "25.00"
+          },
+          "credit_debit_indicator": "CRDT",
+          "status": "BOOK",
+          "booking_date": "2026-11-17",
+          "value_date": "2026-11-17",
+          "transaction_date": "2026-11-17",
+          "remittance_information": [
+            "Dinner share"
+          ],
+          "entry_reference": "IN-77",
+          "debtor": {
+            "name": "Friend"
+          }
+        },
+        {
+          "transaction_amount": {
+            "currency": "EUR",
+            "amount": "4.50"
+          },
+          "credit_debit_indicator": "DBIT",
+          "status": "PDNG",
+          "booking_date": null,
+          "value_date": null,
+          "transaction_date": "2026-11-18",
+          "remittance_information": [
+            "CARD 4242"
+          ],
+          "entry_reference": null,
+          "creditor": {
+            "name": "Bakery Soleil"
+          }
+        }
+      ],
+      "balances": [
+        {
+          "balance_type": "CLBD",
+          "name": "Closing booked",
+          "balance_amount": {
+            "currency": "EUR",
+            "amount": "927.85"
+          },
+          "reference_date": "2026-11-19"
+        },
+        {
+          "balance_type": "ITAV",
+          "name": "Available",
+          "balance_amount": {
+            "currency": "EUR",
+            "amount": "927.85"
+          },
+          "reference_date": "2026-11-19"
+        }
+      ]
+    }
+  ]
+}

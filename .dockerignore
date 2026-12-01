@@ -1,0 +1,7 @@
+inspirations/
+.git/
+bin/
+dist/
+data/
+secrets/
+*.pem

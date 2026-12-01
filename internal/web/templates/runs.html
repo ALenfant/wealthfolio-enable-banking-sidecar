@@ -1,0 +1,46 @@
+{{define "content"}}
+{{$names := .Data.Names}}
+<section class="card">
+  <div class="row"><h1>Runs</h1><form method="post" action="/sync" data-busy="Syncing… this can take a minute"><button>Sync now</button></form></div>
+  {{if not .Data.Runs}}<p>No run yet.</p>{{end}}
+  {{range $i, $r := .Data.Runs}}
+  <details id="run-{{.Run.ID}}" {{if eq $i 0}}open{{end}}>
+    <summary>#{{.Run.ID}} · {{.Run.Trigger}} · <span title="{{.Run.StartedAt}}">{{since .Run.StartedAt}}</span> · <span class="badge {{statusClass (deref .Run.Status)}}">{{statusText (deref .Run.Status)}}</span></summary>
+    {{with .Report}}
+      {{if .Error}}<p class="flash err">{{.Error}}</p>{{end}}
+      <ul class="plain runs">
+      {{range .Accounts}}
+        <li><strong>{{with index $names .BankAccountID}}{{.}}{{else}}account {{.BankAccountID}}{{end}}</strong>
+          {{if ne .Status "ok"}}<span class="badge {{statusClass .Status}}">{{statusText .Status}}</span>{{end}}
+          {{if .Reason}}{{reasonText .Reason}}{{else}}{{runSummary .}}{{end}}{{if .Backfill}} · first import{{end}}{{if .DeepRead}} · weekly full re-read{{end}}
+          {{if .Error}}<br><span class="muted small">{{.Error}}</span>{{end}}
+          {{with .Opening}}<br><span class="small">Opening balance: {{.Type}} {{.Amount}} on {{.Date}}</span>{{end}}
+          {{if .OpeningSkipped}}<br><span class="muted small">Opening balance not created: {{.OpeningSkipped}}</span>{{end}}
+        </li>
+      {{end}}
+      </ul>
+      {{with .Transfers}}
+        {{if .Unsupported}}<p class="muted small">Transfers were not linked: Wealthfolio 3.13.1 or later is needed.</p>
+        {{else if or .Linked .Failed .Skipped .Retry}}<p class="small">{{if .Linked}}Linked {{plural .Linked "transfer"}}.{{end}}
+          {{if .Failed}}{{.Failed}} could not be linked (see Issues).{{end}}
+          {{if .Skipped}}{{.Skipped}} left alone: changed in Wealthfolio.{{end}}
+          {{if .Retry}}{{.Retry}} will be retried: Wealthfolio could not be read.{{end}}</p>{{end}}
+      {{end}}
+      <details class="small">
+        <summary>Details</summary>
+        <table>
+          <thead><tr><th>Account</th><th>Status</th><th title="Dates asked from the bank">Window</th><th title="Pages of transactions the bank returned">Pages</th><th title="New activities written">Created</th><th title="Pending transactions now booked">Promoted</th><th title="Pending transactions whose details changed">Pending upd.</th><th title="Cancelled pending transactions removed">Voided</th><th title="Existing activities updated">Confirmed</th><th title="Activities moved to the day the bank moved their transaction to">Moved</th><th title="Imported transactions the bank now lists under another id">Relinked</th><th title="Already imported and unchanged">Unchanged</th><th title="Could not be imported (see Issues)">Invalid</th><th title="Need your decision (see Issues)">Conflicts</th><th title="Writing to Wealthfolio failed">Failed</th><th title="Imported activities deleted in Wealthfolio">Deleted in WF</th><th title="Activities you edited, left as they are">Edited by you</th><th>Skipped</th></tr></thead>
+          <tbody>
+          {{range .Accounts}}
+            <tr><td data-label="Account">{{with index $names .BankAccountID}}{{.}}{{else}}{{.BankAccountID}}{{end}}</td><td data-label="Status">{{statusText .Status}}{{if .Reason}}: {{reasonText .Reason}}{{end}}</td>
+            <td data-label="Window">{{index .Window 0}} → {{index .Window 1}}</td><td data-label="Pages">{{.Pages}}</td><td data-label="Created">{{.Created}}</td><td data-label="Promoted">{{.Promoted}}</td><td data-label="Pending upd.">{{.PendingUpd}}</td><td data-label="Voided">{{.Voided}}</td><td data-label="Confirmed">{{.Confirmed}}</td><td data-label="Moved">{{.Redated}}</td><td data-label="Relinked">{{.Rekeyed}}</td><td data-label="Unchanged">{{.Unchanged}}</td><td data-label="Invalid">{{.Invalid}}</td><td data-label="Conflicts">{{.Conflicts}}</td><td data-label="Failed">{{.WriteFailed}}</td><td data-label="Deleted in WF">{{.DeletedInWF}}</td><td data-label="Edited by you">{{.UserEdited}}</td>
+            <td data-label="Skipped">{{range $k, $v := .Skipped}}{{$k}}: {{$v}} {{end}}</td></tr>
+          {{end}}
+          </tbody>
+        </table>
+      </details>
+    {{end}}
+  </details>
+  {{end}}
+</section>
+{{end}}

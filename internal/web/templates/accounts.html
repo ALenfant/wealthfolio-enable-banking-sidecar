@@ -1,0 +1,98 @@
+{{define "content"}}
+{{with .Data}}
+<section class="card">
+  <h1>Map bank accounts to Wealthfolio</h1>
+  <p>Choose the Wealthfolio account each bank account feeds, and start the import the day after your last manual entry.</p>
+  <details class="small muted"><summary>Which accounts are listed?</summary>
+    Existing Wealthfolio cash and credit-card accounts that are not tracked by holdings. Activities you entered yourself have no bank id, so the sidecar cannot tell them apart from bank transactions: starting after the last one avoids duplicates, and the first-import preview shows any that remain.
+  </details>
+  {{range .Warnings}}<p class="flash warn">{{.}}</p>{{end}}
+  {{if not .Rows}}<p>No bank account yet. <a href="/connect">Connect a bank</a>.</p>{{end}}
+</section>
+{{range .Rows}}
+<section class="card" id="acct-{{.Account.ID}}">{{$row := .}}
+  <h2>{{template "accountName" .}} <span class="badge">{{.Account.Currency}}</span> {{with .Account.CashAccountType}}<span class="badge">{{deref .}}</span>{{end}}</h2>
+  <p class="muted small">{{template "accountDetail" .}}</p>
+  {{range .Origins}}<p class="muted small">Connected by {{.Owner}}{{with .AppName}} (app “{{.}}”){{end}} · <span class="badge {{.Consent.Class}}">{{.Consent.Text}}</span>{{if .Consent.Renew}} <a href="/connect?app={{.AppID}}&amp;country={{.Country}}&amp;bank={{.Bank}}">Re-authorise</a>{{end}}</p>{{end}}
+  {{with .Saved}}<p class="flash ok" role="status">{{.}}</p>{{end}}
+  {{with .MappedTo}}<p><strong>Mapped to: {{.}}</strong></p>{{end}}
+  {{with .Mapping}}{{if and (not .BackfillDoneAt) (eq .Enabled 1)}}<div class="row">{{template "firstImport" $row}}<span class="muted small">Shows what would be imported; nothing is written until you confirm.</span></div>{{end}}{{end}}
+  {{if eq (deref .Account.CashAccountType) "CARD"}}<p class="muted small">Card account: map it to a Wealthfolio credit-card account.</p>{{end}}
+  {{with .Form}}<p class="flash err" role="alert">{{.Error}}</p>{{end}}
+  <form method="post" action="/accounts/{{.Account.ID}}/mapping" class="grid">
+    <label>Wealthfolio account
+      <select name="target" required>
+        <option value="">Choose…</option>
+        {{$m := .Mapping}}{{$f := .Form}}
+        {{range $.Data.Targets}}
+          <option value="{{.Value}}"{{if .LastActivity}} data-last="{{.LastActivity}}" data-start="{{.SuggestedStart}}"{{end}} {{if $f}}{{if eq $f.Target .Value}}selected{{end}}{{else if $m}}{{if eq $m.WfAccountID .AccountID}}selected{{end}}{{end}}>{{.ProfileName}} / {{.Name}} ({{.Type}}, {{.Currency}})</option>
+        {{end}}
+      </select>
+    </label>
+    <label>Import from
+      <input type="date" name="start_date" required value="{{if .Form}}{{.Form.Start}}{{else if .Mapping}}{{.Mapping.StartDate}}{{else}}{{$.Data.DefaultStart}}{{end}}">
+      <span class="muted small" data-start-hint>{{with .Chosen}}{{if .LastActivity}}Last manual activity: {{.LastActivity}}. Start on {{.SuggestedStart}} to avoid duplicates.{{end}}{{end}}</span>
+    </label>
+    {{with .Form}}
+    {{if eq .Need "overlap"}}<label class="check"><input type="checkbox" name="confirm_overlap"> Keep this start date: I'll exclude duplicates in the preview</label>
+    {{else if .ConfirmOverlap}}<input type="hidden" name="confirm_overlap" value="{{.Target}}|{{.Start}}">{{end}}
+    {{if eq .Need "shared"}}<label class="check"><input type="checkbox" name="allow_shared"> They are different bank accounts: put both in this Wealthfolio account</label>
+    {{if $row.MergeInto}}<p class="small"><a href="#merge-{{.AccountID}}">It's the same account under a new identity: merge it instead</a></p>{{end}}{{end}}
+    {{end}}
+    <label class="check"><input type="checkbox" name="import_pending" {{if .Form}}{{if .Form.ImportPending}}checked{{end}}{{else if .Mapping}}{{if eq .Mapping.ImportPending 1}}checked{{end}}{{else}}checked{{end}}> Import pending transactions (shown as pending in Wealthfolio, updated when booked)</label>
+    <label class="check"><input type="checkbox" name="enabled" {{if .Form}}{{if .Form.Enabled}}checked{{end}}{{else if .Mapping}}{{if eq .Mapping.Enabled 1}}checked{{end}}{{else}}checked{{end}}> Sync this account automatically</label>
+    <div class="row">
+      <button>Save mapping</button>
+      {{if .Mapping}}<button name="action" value="unmap" class="secondary" formnovalidate>Unlink (keep history)</button>{{end}}
+    </div>
+  </form>
+  {{if .MergeInto}}
+  <details id="merge-{{.Account.ID}}"{{with .Form}}{{if eq .Need "shared"}} open{{end}}{{end}}>
+    <summary>Same account as one already imported? (after re-authorising, a bank can return an account under a new identity)</summary>
+    <form method="post" action="/accounts/{{.Account.ID}}/merge" class="row">
+      <label>Earlier identity of this account
+        <select name="into" required>{{range .MergeInto}}<option value="{{.ID}}">{{deref .DisplayName}}</option>{{end}}</select>
+      </label>
+      <button class="secondary">Same account as selected: keep its history</button>
+    </form>
+  </details>
+  {{end}}
+  {{with .Mapping}}{{if .HistoryCheckedAt}}
+  <p class="muted">First import ({{short (deref .HistoryCheckedAt)}}): {{if .HistoryEarliest}}the bank gave transactions from {{deref .HistoryEarliest}}{{else}}the bank gave no transactions{{end}} (asked from {{deref .HistoryRequestedFrom}}).</p>
+  {{end}}{{end}}
+  {{with .Mapping}}{{if .BalanceGap}}{{if ne (deref .BalanceGap) "0"}}
+  <div class="flash warn">
+    <strong>Balance check:</strong> the bank reports {{deref .BankBalance}} {{.Currency}} on {{deref .BankBalanceDate}}, Wealthfolio shows {{deref .WfBalance}}.
+    If this is the first import, money held before {{.StartDate}} is missing: add one <strong>{{if eq .WfAccountType "CREDIT_CARD"}}credit/withdrawal{{else}}deposit or withdrawal{{end}}</strong> of
+    <strong>{{deref .BalanceGap}} {{.Currency}}</strong> (negative = withdrawal) dated the day before {{.StartDate}} in Wealthfolio. Later gaps point to missing or extra activities.
+  </div>
+  {{end}}{{end}}
+  {{if eq .WfAccountType "CREDIT_CARD"}}
+  <form method="post" action="/accounts/{{.BankAccountID}}/sign" class="row">
+    <label>The bank reports the amount owed on this card as
+      <select name="sign">
+        <option value="1" {{if eq .BalanceSign 1}}selected{{end}}>a negative balance (default)</option>
+        <option value="-1" {{if eq .BalanceSign -1}}selected{{end}}>a positive balance</option>
+      </select>
+    </label>
+    <button class="small secondary">Save</button>
+  </form>
+  {{end}}{{end}}
+  {{if .Mapping}}
+  <details class="small">
+    <summary>Advanced</summary>
+    <form method="post" action="/accounts/{{.Account.ID}}/rebuild" class="row">
+      <button class="small secondary">Rebuild records from Wealthfolio</button>
+      <span class="muted">Recreates this account's local records from the activities it imported into Wealthfolio, for example after losing the sidecar's database.</span>
+    </form>
+    <form method="post" action="/accounts/{{.Account.ID}}/mapping" class="row">
+      <input type="hidden" name="action" value="forget">
+      <button class="small danger" data-confirm="Forget the imported history of this account? Its activities stay in Wealthfolio, but the sidecar no longer knows it imported them.">Unlink and forget history</button>
+      <span class="muted">The activities stay in Wealthfolio, but the sidecar forgets it imported them. Needed to map this bank account to another Wealthfolio account; a new mapping starts with a first import.</span>
+    </form>
+  </details>
+  {{end}}
+</section>
+{{end}}
+{{end}}
+{{end}}

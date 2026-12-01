@@ -1,0 +1,101 @@
+{{define "content"}}
+{{with .Data}}
+{{with .Setup}}<section class="card">
+  <h2>Getting started</h2>
+  <ol class="steps">
+  {{range .}}<li class="step{{if .Done}} done{{end}}">{{if and .Link (not .Done)}}<a href="{{.Link}}">{{.Text}}</a>{{else}}{{.Text}}{{end}}{{if .Done}} <span class="badge ok">done</span>{{else}}{{with .Hint}}<br><span class="muted small">{{.}}</span>{{end}}{{end}}</li>
+  {{end}}
+  </ol>
+</section>{{end}}
+{{if .IssueCount}}<p class="flash warn" role="status">You have <a href="/issues">{{plural .IssueCount "open issue"}}</a>.</p>{{end}}
+{{with .Unverified}}<p class="flash warn" role="status">Wealthfolio {{.}} is not a version this sidecar was tested with. Syncing goes on; check the release notes, or run the upgrade check, before relying on it.</p>{{end}}
+<section class="card">
+  <div class="row">
+    <h1>Accounts</h1>
+    <form method="post" action="/sync" data-busy="Syncing… this can take a minute"><button>Sync now</button></form>
+  </div>
+  {{if .NextSync}}<p class="muted small">Next scheduled sync: {{.NextSync}}</p>{{end}}
+  {{if not .Accounts}}<p>No bank connected yet. <a href="/connect">Connect a bank</a>.</p>{{end}}
+  {{if .Accounts}}
+  <table>
+    <thead><tr><th>Bank account</th><th>Currency</th><th>Wealthfolio</th><th>Synced up to</th><th>Balances</th><th>Consent</th><th></th></tr></thead>
+    <tbody>
+    {{range .Accounts}}
+      <tr>
+        <td data-label="Bank account"><strong>{{template "accountName" .}}</strong><br><span class="muted small">{{template "accountDetail" .}}{{range .Origins}} · {{.Owner}}{{end}}</span></td>
+        <td data-label="Currency">{{.Account.Currency}}</td>
+        <td data-label="Wealthfolio">{{if .Mapping}}{{.Mapping.WfAccountType}} · from {{.Mapping.StartDate}}{{if not .Mapping.BackfillDoneAt}} <span class="badge warn">needs first import</span>{{end}}{{if eq .Mapping.Enabled 0}} <span class="badge">disabled</span>{{end}}{{else}}<a href="/accounts">not mapped</a>{{end}}</td>
+        <td data-label="Synced up to">{{if .Mapping}}{{deref .Mapping.CheckpointDate}}{{end}}</td>
+        <td data-label="Balances">{{if .Mapping}}{{template "balance" .Mapping}}{{end}}</td>
+        <td data-label="Consent">{{range $i, $o := .Origins}}{{if eq $i 0}}<span class="badge {{$o.Consent.Class}}">{{$o.Consent.Text}}</span>{{end}}{{end}}</td>
+        <td data-label="">{{if .Mapping}}
+          {{if not .Mapping.BackfillDoneAt}}
+          {{template "firstImport" .}}
+          <details class="small"><summary>Import without preview</summary>
+            <form method="post" action="/sync" data-busy="Syncing… this can take a minute"><input type="hidden" name="account" value="{{.Account.ID}}">
+              <label class="check"><input type="checkbox" name="skip_preview" required> I checked the start date: activities already in Wealthfolio from that date may be duplicated</label>
+              <button class="small secondary">Import without preview</button></form>
+          </details>
+          {{else}}
+          <form method="post" action="/sync" data-busy="Syncing… this can take a minute"><input type="hidden" name="account" value="{{.Account.ID}}"><button class="small">Sync</button></form>
+          {{end}}
+        {{end}}</td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+  {{end}}
+</section>
+
+<section class="card">
+  <h2>Recent runs</h2>
+  {{if not .Runs}}<p>No run yet.</p>{{end}}
+  <ul class="plain">
+  {{range .Runs}}<li><a href="/runs#run-{{.Run.ID}}">#{{.Run.ID}}</a> · {{.Run.Trigger}} · <span title="{{.Run.StartedAt}}">{{since .Run.StartedAt}}</span> · <span class="badge {{statusClass (deref .Run.Status)}}">{{statusText (deref .Run.Status)}}</span></li>{{end}}
+  </ul>
+</section>
+
+<section class="card">
+  <h2>Notifications</h2>
+  <p class="muted small">Failures, new issues and consents about to expire can be sent to Discord, Telegram, ntfy or email: <a href="/settings#section-notifications">set up destinations and send a test</a>.</p>
+</section>
+
+<section class="card">
+  <h2>Enable Banking applications</h2>
+  {{if not .Apps}}<p class="muted">No application checked yet.</p>{{else}}
+  <table>
+    <thead><tr><th>Owner</th><th>Application</th><th>Status</th></tr></thead>
+    <tbody>
+    {{range .Apps}}<tr><td data-label="Owner">{{.Owner}}</td><td data-label="Application"><code>{{.AppID}}</code></td><td data-label="Status">{{if .LastError}}<span class="badge err">{{deref .LastError}}</span>{{else if .ValidatedAt}}<span class="badge ok">OK</span>{{else}}not checked{{end}}{{if .Name}} <span class="muted">{{deref .Name}} · {{deref .Environment}}</span>{{end}}</td></tr>{{end}}
+    </tbody>
+  </table>
+  {{end}}
+  <h2>Bank connections</h2>
+  {{if not .Sessions}}<p class="muted">No connection yet.</p>{{else}}
+  <table>
+    <thead><tr><th>Bank</th><th>Owner</th><th>Status</th><th>Valid until</th><th></th></tr></thead>
+    <tbody>
+    {{range .Sessions}}<tr>
+      <td data-label="Bank">{{.AspspName}} ({{.AspspCountry}})</td><td data-label="Owner">{{.Owner}}</td>
+      <td data-label="Status"><span class="badge {{.Consent.Class}}">{{.Consent.Text}}</span></td>
+      <td data-label="Valid until">{{short .ValidUntil}}</td>
+      <td data-label="" class="row">
+        {{if .Consent.Renew}}<a href="/connect?app={{.AppID}}&amp;country={{.AspspCountry}}&amp;bank={{.AspspName}}">Re-authorise</a>{{end}}
+        {{if eq .Status "AUTHORIZED"}}<form method="post" action="/connections/{{.SessionID}}/disconnect" data-confirm="Disconnect {{.AspspName}}? Syncing stops for its accounts until you connect the bank again."><button class="small danger">Disconnect</button></form>{{end}}
+      </td>
+    </tr>{{end}}
+    </tbody>
+  </table>
+  {{end}}
+</section>
+{{end}}
+{{end}}
+
+{{define "balance"}}
+{{if .BankBalance}}
+  bank {{deref .BankBalance}} · Wealthfolio {{deref .WfBalance}}<br>
+  {{if eq (deref .BalanceGap) "0"}}<span class="badge ok">matches</span>{{else}}<a class="badge warn" href="/accounts#acct-{{.BankAccountID}}">{{gapText (deref .BalanceGap) .Currency}}</a>{{end}}
+  <span class="muted small">on {{deref .BankBalanceDate}}</span>
+{{else if .ReconcileNote}}<span class="muted small">{{deref .ReconcileNote}}</span>
+{{end}}
+{{end}}

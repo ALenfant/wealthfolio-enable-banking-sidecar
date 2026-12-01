@@ -1,0 +1,25 @@
+name: Wealthfolio latest
+
+# Weekly check of the latest Wealthfolio image against the contract suite, so a
+# new release that changes what the sidecar relies on is noticed before an
+# upgrade. A failure here does not block anything; it is a warning to review.
+on:
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contract-latest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: scripts/wf-upgrade-check.sh wealthfolio/wealthfolio:latest

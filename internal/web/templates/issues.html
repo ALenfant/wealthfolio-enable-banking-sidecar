@@ -1,0 +1,68 @@
+{{define "content"}}
+<section class="card">
+  <h1>Issues</h1>
+  {{if not .Data.Rows}}<p>No open issue.</p>{{else}}
+  <p><strong>{{if eq .Data.Decisions 1}}1 needs a decision{{else}}{{.Data.Decisions}} need a decision{{end}}, {{.Data.Info}} for information.</strong></p>
+  <p class="muted small">While a transaction waits for your decision, the sync keeps re-reading that account's transactions from that date.</p>
+  {{end}}
+</section>
+{{range .Data.Rows}}
+{{$id := .Issue.ID}}{{$detail := .Detail}}{{$lookalike := eq .Issue.Kind "lookalike"}}
+<section class="card">
+  <div class="row">
+    <h2>{{with index $.Data.Titles .Issue.Kind}}{{.}}{{else}}{{.Issue.Kind}}{{end}}</h2>
+    <span class="muted small">{{short .Issue.CreatedAt}}{{with .Account}} · {{.}}{{end}}</span>
+  </div>
+  <p>{{index .Detail "reason"}}</p>
+  {{with index .Detail "target_record"}}<details class="small muted"><summary>Already imported as</summary><code>{{.}}</code></details>{{end}}
+  {{with .Entry}}
+  <p class="muted small">Bank transaction {{.TxDate}} · {{if eq .Direction "CRDT"}}+{{else}}−{{end}}{{.Amount}}{{with .CounterpartyNorm}} · {{deref .}}{{end}}</p>
+  <details class="small muted"><summary>Record id</summary><code>{{.RecordID}}</code></details>
+  {{end}}
+  {{if .Moved}}
+  <form method="post" action="/issues/{{$id}}/resolve" class="grid">
+    <input type="hidden" name="action" value="redate">
+    <label>It is this imported transaction, moved by the bank
+      <select name="target" required>
+        {{range .Moved}}<option value="{{.ID}}">{{.TxDate}} · {{.Amount}}{{with .CounterpartyNorm}} · {{deref .}}{{end}}</option>{{end}}
+      </select>
+    </label>
+    <button>Move it to the bank's date</button>
+  </form>
+  {{end}}
+  {{if .Candidates}}
+  <form method="post" action="/issues/{{$id}}/resolve" class="grid">
+    <input type="hidden" name="action" value="match">
+    <label>It is this pending transaction
+      <select name="target" required>
+        {{range .Candidates}}<option value="{{.ID}}">{{.TxDate}} · {{.Amount}}{{with .CounterpartyNorm}} · {{deref .}}{{end}}</option>{{end}}
+      </select>
+    </label>
+    <button>Match</button>
+  </form>
+  {{end}}
+  <div class="row">
+    <div class="row">
+    {{range .Actions}}
+      <form method="post" action="/issues/{{$id}}/resolve">
+        <input type="hidden" name="action" value="{{.}}">
+        {{if eq . "same"}}<input type="hidden" name="target" value="{{index $detail "target"}}"><button>Same transaction (link it, import nothing)</button>
+        {{else if and (eq . "create") $lookalike}}<button class="secondary">Different, import it</button>
+        {{else if eq . "create"}}<button>Create as a new activity</button>
+        {{else if eq . "void"}}<button>Delete this pending activity from Wealthfolio</button>
+        {{else if eq . "keep_pending"}}<button class="secondary">Keep it as pending</button>
+        {{else if eq . "skip"}}<button class="secondary">Skip this transaction</button>
+        {{else if eq . "accept"}}<button title="Your notes, type and categories stay">Use the bank's amount, date and status</button>
+        {{else if eq . "accept_remove_splits"}}<button>Use the bank's amount and delete the {{index $detail "splits"}} splits</button>
+        {{else if eq . "keep"}}<button class="secondary">Keep Wealthfolio's version</button>{{end}}
+      </form>
+    {{end}}
+    {{with index $.Data.Confirm .Issue.Kind}}
+      <form method="post" action="/issues/{{$id}}/confirm"><button>{{.}}</button></form>
+    {{end}}
+    </div>
+    <form method="post" action="/issues/{{$id}}/ack">{{if eq .Issue.Kind "transfer_link"}}<button class="small secondary" title="Hides this issue; the next sync tries to link this transfer again">Hide and retry on the next sync</button>{{else}}<button class="small secondary" title="Hides this issue; the record stays as it is">Hide (changes nothing)</button>{{end}}</form>
+  </div>
+</section>
+{{end}}
+{{end}}

@@ -1,0 +1,10 @@
+{{define "content"}}
+<section class="card narrow login">
+  <h1>Sign in</h1>
+  <p class="muted small">Use the password of your Wealthfolio server.</p>
+  <form class="stack" method="post" action="/login">
+    <label>Password <input type="password" name="password" autocomplete="current-password" required autofocus></label>
+    <button class="wide">Sign in</button>
+  </form>
+</section>
+{{end}}

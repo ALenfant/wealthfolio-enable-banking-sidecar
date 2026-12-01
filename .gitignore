@@ -1,0 +1,21 @@
+# Third-party reference projects (cloned for study, not part of this repo)
+inspirations/
+
+# Build output
+/bin/
+/dist/
+
+# Local runtime data and secrets
+/data/
+/secrets/
+*.pem
+config.local.yaml
+config.real.yaml
+*.env.local
+/IDEAS.md
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+internal/wealthfolio/wfwrite/testdata/rapid/
