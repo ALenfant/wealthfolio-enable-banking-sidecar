@@ -12,7 +12,7 @@ name: wealthfolio
 
 services:
   wealthfolio:
-    image: wealthfolio/wealthfolio:3.13.1
+    image: wealthfolio/wealthfolio:3.14.0
     restart: unless-stopped
     environment:
       WF_LISTEN_ADDR: "0.0.0.0:8088"
